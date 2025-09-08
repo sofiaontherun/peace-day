@@ -1,0 +1,467 @@
+import React, { useState, useEffect } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { ShoppingCart, X } from "lucide-react";
+
+const EVENT = {
+  name: "Peace Day 2025🕊️",
+  school: "St. Mary's School",
+  date: "Thursday, September 25, 2025",
+  tagline: "Lets celebrate peace!",
+  brand: { primary: "from-white to-gray-100", accent: "bg-emerald-500" },
+  logo: "https://picsum.photos/seed/peace-logo/80/80",
+};
+
+const PRODUCTS = [
+  {
+    id: "rosa-amarilla",
+    name: "Rosa Amarilla",
+    price: 2.0,
+    cost: 0.8,
+    image: "https://lh3.googleusercontent.com/JB8OrnLH0m2Y3dijwNMmel4QR82DrXaSFAVdM3uwzDPaT_dTzrKEfQjHjS5HTPu16jq_pyzGYWLbkUp4aGhloJ606aMY=rw-e366",
+    images: [
+      "https://lh3.googleusercontent.com/JB8OrnLH0m2Y3dijwNMmel4QR82DrXaSFAVdM3uwzDPaT_dTzrKEfQjHjS5HTPu16jq_pyzGYWLbkUp4aGhloJ606aMY=rw-e366",
+    ],
+    tag: "Favorita",
+  },
+  {
+    id: "girasol",
+    name: "Girasol",
+    price: 3.0,
+    cost: 0.4,
+    image: "https://upload.wikimedia.org/wikipedia/commons/a/a9/A_sunflower.jpg",
+    images: [
+      "https://upload.wikimedia.org/wikipedia/commons/a/a9/A_sunflower.jpg",
+    ],
+  },
+  {
+    id: "daisy",
+    name: "Daisy",
+    price: 1.5,
+    cost: 0.57,
+    image: "https://buchanansplants.com/wp-content/uploads/2021/09/Festival-Yellow-Gerbera-Daisy.jpg",
+    images: [
+      "https://buchanansplants.com/wp-content/uploads/2021/09/Festival-Yellow-Gerbera-Daisy.jpg",
+    ],
+  },
+  {
+    id: "clavel",
+    name: "Clavel (unidad)",
+    price: 0.5,
+    cost: 0.4,
+    hidden: true,
+    image: "https://mercadodeflores.es/wp-content/uploads/2019/03/flor-natural-de-clavel-amarillo.webp",
+    images: [
+      "https://picsum.photos/seed/carnation/1200/800",
+      "https://picsum.photos/seed/carnation-2/1200/800",
+    ],
+  },
+  {
+    id: "bouquet-amistad",
+    name: "Bouquet Amistad (1 Rosa + 2 Claveles + 1 Daisy)",
+    price: 5.0,
+    cost: 0.8 + 2 * 0.4 + 0.57,
+    components: [
+      { id: "rosa-amarilla", qty: 1 },
+      { id: "clavel", qty: 2 },
+      { id: "daisy", qty: 1 },
+    ],
+    image: "https://www.drumlishflowers.ie/wp-content/uploads/2021/05/golden_sunshine.jpg",
+    images: [
+      "https://picsum.photos/seed/bouquet-yellow/1200/800",
+      "https://picsum.photos/seed/bouquet-yellow-2/1200/800",
+      "https://picsum.photos/seed/bouquet-yellow-3/1200/800",
+    ],
+    tag: "Ahorra",
+  },
+];
+
+function currency(n) {
+  const v = Number.isFinite(n) ? n : 0;
+  return v.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2 });
+}
+
+function buildYappyUrl({ amount, reference, buyer }) {
+  const base = (typeof process !== "undefined" && process?.env?.NEXT_PUBLIC_YAPPY_URL) || "https://yappy.example.com/pay?";
+  const params = new URLSearchParams({ amount: amount.toFixed(2), ref: String(reference), buyer: buyer || "" });
+  return base + params.toString();
+}
+
+export default function RosesDayStore() {
+  const [cart, setCart] = useState([]);
+  const [showCart, setShowCart] = useState(false);
+  const [adminMode, setAdminMode] = useState(false);
+  const [showCheckout, setShowCheckout] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState("cash");
+  const [buyerName, setBuyerName] = useState("");
+  const [buyerSection, setBuyerSection] = useState("");
+  const [galleryProduct, setGalleryProduct] = useState(null);
+  const [galleryIndex, setGalleryIndex] = useState(0);
+  const [products, setProducts] = useState(PRODUCTS);
+  const [imgEditProduct, setImgEditProduct] = useState(null);
+  const [imgEditList, setImgEditList] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [showOrders, setShowOrders] = useState(false);
+
+  useEffect(() => {
+    try {
+      const key = "userProductImages_v1";
+      const saved = JSON.parse(localStorage.getItem(key) || "{}");
+      const merged = PRODUCTS.map((p) => {
+        const arr = saved[p.id];
+        if (Array.isArray(arr) && arr.length) {
+          return { ...p, images: arr, image: arr[0] };
+        }
+        return p;
+      });
+      setProducts(merged);
+    } catch (e) {}
+  }, []);
+
+  function openImageEditor(p) {
+    setImgEditProduct(p);
+    const list = p.images && p.images.length ? p.images.slice() : p.image ? [p.image] : [];
+    setImgEditList(list);
+  }
+
+  function handleImageFiles(files) {
+    const arr = Array.from(files);
+    arr.forEach((file) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        setImgEditList((prev) => [...prev, reader.result]);
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function saveImageEditor() {
+    if (!imgEditProduct) return;
+    try {
+      const key = "userProductImages_v1";
+      const saved = JSON.parse(localStorage.getItem(key) || "{}");
+      saved[imgEditProduct.id] = imgEditList;
+      localStorage.setItem(key, JSON.stringify(saved));
+      setProducts((prev) => prev.map((pp) => (pp.id === imgEditProduct.id ? { ...pp, images: imgEditList, image: imgEditList[0] || pp.image } : pp)));
+    } catch (e) {}
+    setImgEditProduct(null);
+    setImgEditList([]);
+  }
+
+  const addToCart = (product) => {
+    setCart((prev) => {
+      const existing = prev.find((p) => p.id === product.id);
+      if (existing) return prev.map((p) => (p.id === product.id ? { ...p, qty: p.qty + 1 } : p));
+      return [...prev, { ...product, qty: 1 }];
+    });
+  };
+
+  const removeFromCart = (id) => setCart((prev) => prev.filter((p) => p.id !== id));
+
+  const updateQty = (id, qty) => {
+    if (qty >= 1) setCart((prev) => prev.map((p) => (p.id === id ? { ...p, qty } : p)));
+  };
+
+  const itemCount = cart.reduce((s, p) => s + p.qty, 0);
+  const total = cart.reduce((sum, p) => sum + p.price * p.qty, 0);
+  const totalProfit = cart.reduce((sum, p) => sum + (p.price - (p.cost || 0)) * p.qty, 0);
+
+  function placeOrder() {
+    const reference = Date.now();
+    const order = {
+      id: reference,
+      buyerName: buyerName.trim(),
+      buyerSection: buyerSection.trim(),
+      paymentMethod,
+      total,
+      items: cart.map(({ id, name, price, qty, cost }) => ({ id, name, price, qty, cost })),
+      createdAt: new Date().toISOString(),
+      status: paymentMethod === "yappy" ? "pending_payment" : "confirmed",
+    };
+    setOrders((prev) => [order, ...prev]);
+    if (paymentMethod === "yappy") {
+      const url = buildYappyUrl({ amount: total, reference, buyer: order.buyerName || "" });
+      window.open(url, "_blank");
+    } else {
+      alert(`Pedido confirmado\nCliente: ${order.buyerName}\nSección: ${order.buyerSection}\nTotal: ${currency(order.total)}\nPago: ${order.paymentMethod}`);
+    }
+    setShowCheckout(false);
+    setShowCart(false);
+    setCart([]);
+    setBuyerName("");
+    setBuyerSection("");
+  }
+
+  return (
+    <div className="min-h-screen bg-white">
+      <header className="sticky top-0 z-50 border-b bg-white/90 backdrop-blur">
+        <div className="mx-auto max-w-6xl px-4 py-3 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="text-lg font-semibold text-emerald-700">{EVENT.name}</span>
+            <span className="text-sm text-gray-500">{EVENT.school}</span>
+          </div>
+          <div className="flex items-center gap-3">
+            {adminMode && (
+              <button onClick={() => setShowOrders(true)} className="px-3 py-2 rounded-lg border text-sm hover:bg-gray-50">Pedidos ({orders.length})</button>
+            )}
+            <button onClick={() => setShowCart(true)} className="relative bg-emerald-500 text-white px-3 py-2 rounded-full shadow hover:bg-emerald-600" aria-label="Abrir carrito">
+              <div className="flex items-center gap-2">
+                <ShoppingCart />
+                <span className="hidden sm:inline font-semibold">{currency(total)}</span>
+              </div>
+              {itemCount > 0 && <span className="absolute -top-1 -right-1 bg-emerald-500 text-xs text-white rounded-full px-2">{itemCount}</span>}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <section className={`bg-gradient-to-r ${EVENT.brand.primary} text-emerald-700 py-12 text-center`}>
+        <h1 className="text-3xl sm:text-4xl font-bold">{EVENT.tagline}</h1>
+        <p className="mt-2 text-sm sm:text-base">{EVENT.date}</p>
+      </section>
+
+      <section className="mx-auto max-w-6xl p-6 grid gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+        {products.filter((p) => !p.hidden).map((p) => (
+          <motion.div key={p.id} whileHover={{ scale: 1.03 }} className="bg-gray-50 rounded-2xl shadow p-4 flex flex-col border border-gray-200">
+            <button onClick={() => { setGalleryProduct(p); setGalleryIndex(0); }} className="rounded-xl overflow-hidden group">
+              <img src={p.image} alt={p.name} className="h-40 w-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy" />
+            </button>
+            <h3 className="mt-2 font-semibold text-emerald-700">{p.name}</h3>
+            <p className="text-emerald-700 font-bold">{currency(p.price)}</p>
+            {adminMode && <p className="text-xs text-gray-500 mt-1">Costo {currency(p.cost ?? 0)} · Margen {currency(p.price - (p.cost ?? 0))}</p>}
+            {p.tag && <span className="mt-1 text-xs text-white px-2 py-1 rounded bg-emerald-500 self-start">{p.tag}</span>}
+            <div className="mt-auto flex items-center gap-2">
+              {adminMode && (
+                <button onClick={() => openImageEditor(p)} className="px-3 py-2 rounded border text-xs hover:bg-gray-50">Editar imágenes</button>
+              )}
+              <button onClick={() => addToCart(p)} className="bg-emerald-500 text-white rounded-xl py-2 px-3 hover:bg-emerald-600 ml-auto">Agregar</button>
+            </div>
+          </motion.div>
+        ))}
+      </section>
+
+      <button onClick={() => setAdminMode((v) => !v)} className="fixed bottom-6 left-6 bg-gray-200 text-emerald-700 px-3 py-2 rounded shadow">{adminMode ? "Admin ON" : "Admin OFF"}</button>
+
+      <AnimatePresence>
+        {showCart && (
+          <motion.div initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }} transition={{ type: "tween" }} className="fixed top-0 right-0 w-80 h-full bg-white shadow-lg p-6 overflow-y-auto z-50">
+            <button className="mb-4" onClick={() => setShowCart(false)} aria-label="Cerrar carrito"><X /></button>
+            <h2 className="text-xl font-bold mb-4 text-emerald-700">Carrito</h2>
+            {cart.length === 0 ? (
+              <p>Tu carrito está vacío</p>
+            ) : (
+              <div className="space-y-4">
+                {cart.map((item) => (
+                  <div key={item.id} className="flex items-center justify-between">
+                    <div>
+                      <p className="font-medium text-emerald-700">{item.name}</p>
+                      <p className="text-sm text-gray-500">{currency(item.price * item.qty)}</p>
+                      {adminMode && <p className="text-xs text-gray-400">Costo: {currency(item.cost ?? 0)} · Margen: {currency((item.price - (item.cost || 0)) * item.qty)}</p>}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button onClick={() => updateQty(item.id, item.qty - 1)} className="px-2 bg-gray-200 rounded">-</button>
+                      <span>{item.qty}</span>
+                      <button onClick={() => updateQty(item.id, item.qty + 1)} className="px-2 bg-gray-200 rounded">+</button>
+                      <button onClick={() => removeFromCart(item.id)} className="text-red-500">x</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="mt-6 border-t pt-4">
+              <p className="font-bold text-emerald-700">Total: {currency(total)}</p>
+              {adminMode && <p className="text-sm text-gray-500">Margen total: {currency(totalProfit)}</p>}
+              <button onClick={() => setShowCheckout(true)} className="mt-4 w-full bg-emerald-500 text-white rounded-xl py-2 hover:bg-emerald-600">Finalizar Pedido</button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {galleryProduct && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60]">
+            <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} exit={{ scale: 0.95 }} className="bg-white rounded-2xl shadow-2xl w-[min(95vw,900px)] max-h-[90vh] p-4 flex flex-col">
+              <div className="flex items-center justify-between mb-3">
+                <h4 className="font-semibold text-emerald-700">{galleryProduct.name}</h4>
+                <button onClick={() => setGalleryProduct(null)} className="rounded px-2 py-1 border">Cerrar</button>
+              </div>
+              <div className="relative aspect-[3/2] bg-gray-50 rounded-xl overflow-hidden">
+                <img src={(galleryProduct.images?.[galleryIndex]) || galleryProduct.image} alt={galleryProduct.name} className="w-full h-full object-cover" />
+                <button onClick={() => setGalleryIndex((i) => Math.max(0, i - 1))} className="absolute left-2 top-1/2 -translate-y-1/2 bg-white/80 rounded-full px-3 py-1">‹</button>
+                <button onClick={() => setGalleryIndex((i) => Math.min((galleryProduct.images?.length || 1) - 1, i + 1))} className="absolute right-2 top-1/2 -translate-y-1/2 bg-white/80 rounded-full px-3 py-1">›</button>
+              </div>
+              {galleryProduct.images?.length > 1 && (
+                <div className="mt-3 grid grid-flow-col auto-cols-[minmax(0,1fr)] gap-2 overflow-x-auto">
+                  {galleryProduct.images.map((src, idx) => (
+                    <button key={src + idx} onClick={() => setGalleryIndex(idx)} className={`rounded-lg overflow-hidden border ${idx === galleryIndex ? "border-emerald-500" : "border-transparent"}`}>
+                      <img src={src} alt={`thumb-${idx}`} className="h-16 w-24 object-cover" />
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="mt-4 flex justify-end">
+                <button onClick={() => { addToCart(galleryProduct); setGalleryProduct(null); }} className="bg-emerald-500 text-white px-4 py-2 rounded-lg hover:bg-emerald-600">Agregar al carrito</button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {adminMode && imgEditProduct && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/60 flex items-center justify-center z-[70]">
+            <motion.div initial={{ y: 10 }} animate={{ y: 0 }} exit={{ y: 10 }} className="bg-white rounded-2xl shadow-xl w-[min(95vw,900px)] max-h-[90vh] p-6 overflow-auto">
+              <div className="flex items-center justify-between mb-4">
+                <h4 className="text-lg font-semibold text-emerald-700">Editar imágenes — {imgEditProduct.name}</h4>
+                <button onClick={() => { setImgEditProduct(null); setImgEditList([]); }} className="px-3 py-1 rounded border">Cerrar</button>
+              </div>
+              <div
+                className="border-2 border-dashed rounded-xl p-6 text-center mb-4"
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  handleImageFiles(e.dataTransfer.files);
+                }}
+              >
+                <p className="text-gray-600">Arrastra y suelta imágenes aquí</p>
+                <p className="text-gray-400 text-sm">o</p>
+                <label className="inline-block mt-2 px-4 py-2 rounded bg-emerald-500 text-white cursor-pointer hover:bg-emerald-600">
+                  Seleccionar archivos
+                  <input type="file" accept="image/*" multiple hidden onChange={(e) => e.target.files && handleImageFiles(e.target.files)} />
+                </label>
+              </div>
+              {imgEditList.length > 0 ? (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                  {imgEditList.map((src, idx) => (
+                    <div key={src + idx} className="relative group">
+                      <img src={src} alt={`img-${idx}`} className="w-full h-28 object-cover rounded-lg border" />
+                      <button onClick={() => setImgEditList((list) => list.filter((_, i) => i !== idx))} className="absolute top-2 right-2 text-xs px-2 py-1 rounded bg-black/60 text-white opacity-0 group-hover:opacity-100">Quitar</button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-center text-gray-500">No hay imágenes aún.</p>
+              )}
+              <div className="mt-4 flex justify-end gap-2">
+                <button onClick={() => { setImgEditProduct(null); setImgEditList([]); }} className="px-4 py-2 rounded border">Cancelar</button>
+                <button onClick={saveImageEditor} className="px-4 py-2 rounded bg-emerald-500 text-white hover:bg-emerald-600">Guardar</button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showCheckout && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
+            <motion.div initial={{ scale: 0.9 }} animate={{ scale: 1 }} exit={{ scale: 0.9 }} className="bg-white p-6 rounded-2xl w-96 shadow-lg">
+              <h3 className="text-xl font-bold mb-4 text-emerald-700">Checkout</h3>
+              <div className="space-y-3">
+                <label className="block">
+                  <span className="text-sm text-gray-700">Nombre completo</span>
+                  <input type="text" className="w-full border rounded px-3 py-2 mt-1" placeholder="Tu nombre" value={buyerName} onChange={(e) => setBuyerName(e.target.value)} />
+                </label>
+                <label className="block">
+                  <span className="text-sm text-gray-700">Clase/Sección</span>
+                  <input type="text" className="w-full border rounded px-3 py-2 mt-1" placeholder="Ej: 12B" value={buyerSection} onChange={(e) => setBuyerSection(e.target.value)} />
+                </label>
+                <div>
+                  <span className="text-sm text-gray-700">Método de pago</span>
+                  <div className="flex flex-col gap-2 mt-1">
+                    <label className="flex items-center gap-2"><input type="radio" name="payment" value="cash" checked={paymentMethod === "cash"} onChange={(e) => setPaymentMethod(e.target.value)} />Efectivo</label>
+                    <label className="flex items-center gap-2"><input type="radio" name="payment" value="yappy" checked={paymentMethod === "yappy"} onChange={(e) => setPaymentMethod(e.target.value)} />Yappy</label>
+                    <label className="flex items-center gap-2"><input type="radio" name="payment" value="nequi" checked={paymentMethod === "nequi"} onChange={(e) => setPaymentMethod(e.target.value)} />Nequi</label>
+                  </div>
+                </div>
+              </div>
+              <div className="mt-4 flex justify-end items-center gap-2">
+                <button onClick={() => setShowCheckout(false)} className="px-4 py-2 rounded bg-gray-200">Cancelar</button>
+                <button onClick={placeOrder} className="px-4 py-2 rounded bg-emerald-500 text-white hover:bg-emerald-600">Confirmar Pedido</button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {adminMode && showOrders && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
+            <motion.div initial={{ y: 20 }} animate={{ y: 0 }} exit={{ y: 20 }} className="bg-white w-[min(100%,900px)] max-h-[85vh] rounded-2xl shadow-lg p-6 overflow-auto">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-xl font-bold text-emerald-700">Pedidos ({orders.length})</h3>
+                <button onClick={() => setShowOrders(false)} className="px-3 py-1 rounded border">Cerrar</button>
+              </div>
+              {orders.length === 0 ? (
+                <p className="text-gray-600">Aún no hay pedidos.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="min-w-full text-sm">
+                    <thead>
+                      <tr className="text-left border-b">
+                        <th className="py-2 pr-4">#</th>
+                        <th className="py-2 pr-4">Cliente</th>
+                        <th className="py-2 pr-4">Sección</th>
+                        <th className="py-2 pr-4">Pago</th>
+                        <th className="py-2 pr-4">Total</th>
+                        <th className="py-2 pr-4">Ítems</th>
+                        <th className="py-2 pr-4">Fecha</th>
+                        <th className="py-2 pr-4">Estado</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {orders.map((o, idx) => (
+                        <tr key={o.id} className="border-b align-top">
+                          <td className="py-2 pr-4">{idx + 1}</td>
+                          <td className="py-2 pr-4 font-medium">{o.buyerName || "—"}</td>
+                          <td className="py-2 pr-4">{o.buyerSection || "—"}</td>
+                          <td className="py-2 pr-4 uppercase">{o.paymentMethod}</td>
+                          <td className="py-2 pr-4 font-semibold">{currency(o.total)}</td>
+                          <td className="py-2 pr-4">
+                            <ul className="list-disc pl-4">
+                              {o.items.map((it) => (
+                                <li key={it.id + "-" + it.qty}>{it.qty}× {it.name}</li>
+                              ))}
+                            </ul>
+                          </td>
+                          <td className="py-2 pr-4 whitespace-nowrap">{new Date(o.createdAt).toLocaleString()}</td>
+                          <td className="py-2 pr-4">{o.status}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function runSelfTests() {
+  const hidden = PRODUCTS.find((p) => p.id === "clavel");
+  if (!hidden || !hidden.hidden) throw new Error("Test1: clavel must be hidden");
+  const bouquet = PRODUCTS.find((p) => p.id === "bouquet-amistad");
+  const expectedCost = 0.8 + 2 * 0.4 + 0.57;
+  if (!bouquet || Math.abs(bouquet.cost - expectedCost) > 1e-9) throw new Error("Test2: bouquet cost mismatch");
+  const sampleCart = [
+    { id: "rosa-amarilla", price: 2.0, cost: 0.8, qty: 2 },
+    { id: "bouquet-amistad", price: 5.0, cost: expectedCost, qty: 1 },
+  ];
+  const total = sampleCart.reduce((s, p) => s + p.price * p.qty, 0);
+  const profit = sampleCart.reduce((s, p) => s + (p.price - p.cost) * p.qty, 0);
+  if (Math.abs(total - 9.0) > 1e-9) throw new Error("Test3: total mismatch");
+  if (Math.abs(profit - ((2.0 - 0.8) * 2 + (5.0 - expectedCost))) > 1e-9) throw new Error("Test3: profit mismatch");
+  if (currency(3.5) !== "$3.50") throw new Error("Test4: currency formatting");
+  const visible = PRODUCTS.filter((p) => !p.hidden);
+  if (!visible.every((p) => typeof p.image === "string" && p.image.length > 0)) throw new Error("Test5: product image missing");
+  const u = buildYappyUrl({ amount: 3.5, reference: 123, buyer: "Ana" });
+  if (!(u.includes("amount=3.50") && u.includes("ref=123") && u.includes("buyer=Ana"))) throw new Error("Test6: yappy url format");
+}
+if (typeof window !== "undefined") {
+  try {
+    runSelfTests();
+  } catch (err) {
+    console.warn("Self-tests failed:", err?.message || err);
+  }
+}
